@@ -130,6 +130,17 @@ This library is designed to be **progressive**. You don't need to force every ch
 1.  **Long-tail Items (99%)**: Use standard database ACID transactions (Postgres/MySQL).
 2.  **Hot/Viral Items (1%)**: "Promote" them to **Inventory Sentinel** to handle the concurrency spike.
 
+### ❓ Strategic FAQ
+
+**1. Is it only for Flash Sales?**
+*   **Strictly:** No, you *can* use it for everything.
+*   **Realistically:** Use it for "Hot" items. Your SQL DB can easily handle 50 concurrent buyers for a regular t-shirt. But for an iPhone launch with 50,000 concurrents, you **need** Sentinel to prevent DB locks from crashing your site.
+
+**2. Can it handle Thousands of SKUs?**
+*   **Yes, easily.** Redis is incredibly fast (~100k ops/sec).
+*   **Capacity:** Storing millions of SKUs takes negligible RAM (`stock:sku_123`).
+*   **Limit:** The constraint isn't Redis performance, but rather the operational complexity of keeping Redis and SQL in sync. That's why the Hybrid Flow is recommended.
+
 ### The Hybrid Flow
 
 #### Phase 1: The "Warm Up" (Before the Sale)
