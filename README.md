@@ -122,28 +122,51 @@ Lua scripts execute **atomically on the Redis server**, eliminating:
 - Race conditions between check and update
 
 
-## Best Practices & Use Cases
 
-### When to use Inventory Sentinel?
-1.  **Flash Sales**: Critical usage. It prevents "overselling" when thousands of users compete for limited stock.
-2.  **Regular Checkout**: Excellent for unified inventory management. Redis handles millions of keys efficiently, so managing thousands of SKUs is standard.
-3.  **High-Traffic Drops**: Ticket sales, limited edition sneakers, etc.
+## Production Architecture Strategy
 
-### Integration Pattern
+This library is designed to be **progressive**. You don't need to force every checkout through Redis. The "Senior Engineer" approach is a **Hybrid Flow**:
 
-This library fits into the **Inventory Service** layer of your architecture:
+1.  **Long-tail Items (99%)**: Use standard database ACID transactions (Postgres/MySQL).
+2.  **Hot/Viral Items (1%)**: "Promote" them to **Inventory Sentinel** to handle the concurrency spike.
 
-1.  **Browse/Catalog**: Read stock from a Read-Replica DB or cached value (eventually consistent).
-2.  **Add to Cart**: Optional check via `s.GetStock()`.
-3.  **Checkout / Reservation**:
-    - Call `s.Reserve()` to hold item.
-    - ❌ If fail: Show "Sold Out" or "High Demand".
-    - ✅ If success: Proceed to payment gateway.
-4.  **Payment Success**:
-    - Call `s.Commit()` to finalize deduction.
-    - Asynchronously write the order to your SQL/NoSQL "source of truth" database.
-5.  **Payment Failure**:
-    - Call `s.Rollback()` to immediately release stock back to the pool.
+### The Hybrid Flow
+
+#### Phase 1: The "Warm Up" (Before the Sale)
+Determine which SKUs will be "Hot" (e.g., iPhone 15 launch).
+*   **Action**: A background job pushes stock counts from SQL -> Inventory Sentinel (Redis).
+*   **Result**: Redis is now the "source of truth" for available stock for these specific items.
+
+#### Phase 2: The Checkout ("Guard Logic")
+Your backend decides the path based on the item type:
+
+```go
+func Checkout(cart Cart) {
+    for _, item := range cart.Items {
+        if isHotItem(item.Sku) {
+            // FAST PATH: Sentinel (Redis)
+            reservationID, err := sentinel.Reserve(ctx, item.Sku, item.Qty, time.Minute*5)
+            if err != nil {
+                 return Error("Sold Out!") // Block request here. DB is never touched.
+            }
+            // Attach ID to order for later commit
+            order.Metadata["reservation_id"] = reservationID
+        } else {
+            // SLOW PATH: Standard DB Transaction
+            // SELECT ... FOR UPDATE
+        }
+    }
+    // Proceed to Payment...
+}
+```
+
+#### Phase 3: Reconciliation (Async)
+The Sentinel is for **high-speed guardrails**. The SQL DB is for **permanent records**.
+
+1.  **Payment Success**: Call `sentinel.Commit(id)`.
+2.  **Sync**: A background worker (or Kafka consumer) sees the successful order and decrements the **SQL Database** inventory to match reality shortly after.
+
+This allows you to dynamically toggle "High Concurrency Mode" for specific SKUs without redeploying your entire backend architecture.
 
 ## Configuration Options
 
