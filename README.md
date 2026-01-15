@@ -121,6 +121,30 @@ Lua scripts execute **atomically on the Redis server**, eliminating:
 - Multiple round-trips per operation
 - Race conditions between check and update
 
+
+## Best Practices & Use Cases
+
+### When to use Inventory Sentinel?
+1.  **Flash Sales**: Critical usage. It prevents "overselling" when thousands of users compete for limited stock.
+2.  **Regular Checkout**: Excellent for unified inventory management. Redis handles millions of keys efficiently, so managing thousands of SKUs is standard.
+3.  **High-Traffic Drops**: Ticket sales, limited edition sneakers, etc.
+
+### Integration Pattern
+
+This library fits into the **Inventory Service** layer of your architecture:
+
+1.  **Browse/Catalog**: Read stock from a Read-Replica DB or cached value (eventually consistent).
+2.  **Add to Cart**: Optional check via `s.GetStock()`.
+3.  **Checkout / Reservation**:
+    - Call `s.Reserve()` to hold item.
+    - ❌ If fail: Show "Sold Out" or "High Demand".
+    - ✅ If success: Proceed to payment gateway.
+4.  **Payment Success**:
+    - Call `s.Commit()` to finalize deduction.
+    - Asynchronously write the order to your SQL/NoSQL "source of truth" database.
+5.  **Payment Failure**:
+    - Call `s.Rollback()` to immediately release stock back to the pool.
+
 ## Configuration Options
 
 ```go
