@@ -2,8 +2,9 @@
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/ahadiihsanrasyidin/inventory-sentinel.svg)](https://pkg.go.dev/github.com/ahadiihsanrasyidin/inventory-sentinel)
 [![Go Report Card](https://goreportcard.com/badge/github.com/ahadiihsanrasyidin/inventory-sentinel)](https://goreportcard.com/report/github.com/ahadiihsanrasyidin/inventory-sentinel)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-A high-performance, concurrency-safe Go library for flash sale inventory management using Redis.
+> A high-performance, concurrency-safe Go library for **flash sale inventory deduction** using Redis and Lua scripts.
 
 ## Features
 
