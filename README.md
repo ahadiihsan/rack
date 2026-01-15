@@ -123,7 +123,7 @@ Lua scripts execute **atomically on the Redis server**, eliminating:
 
 
 
-## Production Architecture Strategy
+## When & How to Use
 
 This library is designed to be **progressive**. You don't need to force every checkout through Redis. The "Senior Engineer" approach is a **Hybrid Flow**:
 
