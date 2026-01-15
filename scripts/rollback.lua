@@ -18,17 +18,22 @@ if reservation_data == false then
     return -1
 end
 
--- Parse amount from JSON (simple pattern matching for {"amount":N})
--- We use a simple string match since Lua in Redis doesn't have JSON library by default
-local amount = string.match(reservation_data, '"amount":(%d+)')
-if amount == nil then
-    -- Fallback: try to parse the whole thing as a number (legacy format)
+-- Parse amount from JSON using cjson
+-- cjson is available in standard Redis Lua environment
+local amount = 0
+if string.find(reservation_data, "^{") then
+    local ok, data = pcall(cjson.decode, reservation_data)
+    if ok and data["amount"] then
+        amount = tonumber(data["amount"])
+    else
+        return -1
+    end
+else
+    -- Fallback: try to parse the whole thing as a number (legacy format compatibility)
     amount = tonumber(reservation_data)
     if amount == nil then
         return -1
     end
-else
-    amount = tonumber(amount)
 end
 
 -- Atomically restore stock and delete reservation
