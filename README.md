@@ -23,6 +23,8 @@ go get github.com/ahadiihsanrasyidin/inventory-sentinel
 
 ## Quick Start
 
+For a complete runnable example, see [examples/basic/main.go](examples/basic/main.go).
+
 ```go
 package main
 
